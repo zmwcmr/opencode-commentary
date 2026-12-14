@@ -43,3 +43,7 @@ Options can be passed through OpenCode's plugin configuration, or set with envir
 - The plugin is scoped per session and agent.
 - Tool output, task names, prompts and session identifiers are not injected into system text.
 - On Linux desktop, heartbeat notifications use `notify-send` and close the previous notification via `gdbus` when the batch finishes.
+
+## License
+
+[MIT](LICENSE)
