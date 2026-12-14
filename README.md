@@ -2,7 +2,7 @@
 
 An [OpenCode](https://opencode.ai) server plugin that keeps agent commentary concrete and proactive.
 
-It injects a short commentary policy into the session context, tracks progress within the current user turn, and can require a fresh, substantive visible update before a tool batch is allowed to run. A throttled local desktop heartbeat notification can also show that tools are still running.
+By default it works like most agent harnesses: it injects a short commentary policy, tracks progress within the current user turn, and sends a reminder after about 120 seconds or 8 tool-call rounds without a new update. It does not block tools by default. Set `guard: true` to opt into strict enforcement that requires a fresh, substantive visible update before a tool batch can run. A throttled local desktop heartbeat notification can also show that tools are still running.
 
 ## Install
 
@@ -22,13 +22,13 @@ Options can be passed through OpenCode's plugin configuration, or set with envir
 | Option | Default | Environment variable | Purpose |
 | --- | --- | --- | --- |
 | `enabled` | `true` | `OPENCODE_COMMENTARY_DISABLE=1` | Disable the plugin entirely. |
-| `guard` | `true` | `OPENCODE_COMMENTARY_GUARD_DISABLE=1` | Disable the pre-tool progress check. |
+| `guard` | `false` | `OPENCODE_COMMENTARY_GUARD=1` / `OPENCODE_COMMENTARY_GUARD_DISABLE=1` | Enable strict pre-tool progress enforcement (opt-in). |
 | `agents` | `["build", "plan"]` | — | Agents to which the plugin applies. |
-| `maxRounds` / `maxSteps` | `4` | `OPENCODE_COMMENTARY_MAX_ROUNDS` | Tool rounds before an update is due. |
-| `maxSeconds` | `60` | `OPENCODE_COMMENTARY_MAX_SECONDS` | Elapsed time before an update is due. |
-| `maxViolations` | `3` | `OPENCODE_COMMENTARY_MAX_VIOLATIONS` | Failed progress checks before pausing the turn. |
-| `minInterval` | `15` | `OPENCODE_COMMENTARY_MIN_INTERVAL` | Minimum seconds between progress updates. |
-| `targetInterval` | `45` | `OPENCODE_COMMENTARY_TARGET_INTERVAL` | Target interval for proactive updates. |
+| `maxRounds` / `maxSteps` | `8` | `OPENCODE_COMMENTARY_MAX_ROUNDS` | Tool rounds before an update reminder is due. |
+| `maxSeconds` | `120` | `OPENCODE_COMMENTARY_MAX_SECONDS` | Elapsed time before an update reminder is due. |
+| `maxViolations` | `3` | `OPENCODE_COMMENTARY_MAX_VIOLATIONS` | Failed progress checks before pausing the turn (guard mode only). |
+| `minInterval` | `20` | `OPENCODE_COMMENTARY_MIN_INTERVAL` | Minimum seconds between progress updates. |
+| `targetInterval` | `60` | `OPENCODE_COMMENTARY_TARGET_INTERVAL` | Target interval for proactive updates. |
 | `initialUpdate` | `true` | — | Suggest an opening update for substantive work. |
 | `milestoneUpdates` | `true` | — | Prompt updates after edits, checks, background jobs and plan changes. |
 | `failureUpdates` | `true` | — | Prompt updates after failed tools or non-zero exits. |
@@ -40,6 +40,7 @@ Options can be passed through OpenCode's plugin configuration, or set with envir
 
 ## Notes
 
+- The default advisory mode sends reminders without interrupting tool execution. Enabling `guard` turns on the strict pre-tool check, including the violation limit and turn pause.
 - The plugin is scoped per session and agent.
 - Tool output, task names, prompts and session identifiers are not injected into system text.
 - On Linux desktop, heartbeat notifications use `notify-send` and close the previous notification via `gdbus` when the batch finishes.

@@ -46,6 +46,9 @@ const RULE = `<commentary_spec>
 const REMINDER = `<progress_reminder>
 若还要使用工具，须在第一个工具调用前写一句有新信息的正文，说明已确认的结果、未解决的问题或等待中的事项。思考、工具参数、空话和重复播报均无效。可以收尾时直接回答。
 </progress_reminder>`
+const NUDGE = `<progress_reminder>
+工作已持续一段时间。如果有了新的发现、进展或阻塞，请在下一步前用一两句话简短告知用户；没有变化时可以继续工作。可以收尾时直接回答。
+</progress_reminder>`
 const PAUSE = "本轮已暂停，未执行被拦截的工具。发送新消息可继续。"
 function numberOption(value: unknown, fallback: number, min = 1) {
   const n = Number(value)
@@ -177,15 +180,16 @@ export default {
     const o = ctx.options ?? {}
     const env = process.env
     if (o.enabled === false || env.OPENCODE_COMMENTARY_DISABLE === "1") return
-    const guard = o.guard !== false && env.OPENCODE_COMMENTARY_GUARD_DISABLE !== "1" &&
-      env.OPENCODE_PROGRESS_GUARD_DISABLE !== "1"
+    const guard = env.OPENCODE_COMMENTARY_GUARD_DISABLE !== "1" &&
+      env.OPENCODE_PROGRESS_GUARD_DISABLE !== "1" &&
+      (o.guard === true || env.OPENCODE_COMMENTARY_GUARD === "1")
     const agents = new Set(o.agents ?? ["build", "plan"])
     const maxRounds = numberOption(o.maxRounds ?? o.maxSteps ??
-      env.OPENCODE_COMMENTARY_MAX_ROUNDS ?? env.OPENCODE_COMMENTARY_MAX_STEPS, 4)
-    const maxSeconds = numberOption(o.maxSeconds ?? env.OPENCODE_COMMENTARY_MAX_SECONDS, 60)
+      env.OPENCODE_COMMENTARY_MAX_ROUNDS ?? env.OPENCODE_COMMENTARY_MAX_STEPS, 8)
+    const maxSeconds = numberOption(o.maxSeconds ?? env.OPENCODE_COMMENTARY_MAX_SECONDS, 120)
     const maxViolations = numberOption(o.maxViolations ?? env.OPENCODE_COMMENTARY_MAX_VIOLATIONS, 3)
-    const min = numberOption(o.minInterval ?? env.OPENCODE_COMMENTARY_MIN_INTERVAL, 15, 0)
-    const target = numberOption(o.targetInterval ?? env.OPENCODE_COMMENTARY_TARGET_INTERVAL, 45)
+    const min = numberOption(o.minInterval ?? env.OPENCODE_COMMENTARY_MIN_INTERVAL, 20, 0)
+    const target = numberOption(o.targetInterval ?? env.OPENCODE_COMMENTARY_TARGET_INTERVAL, 60)
     const path = o.logPath ?? env.OPENCODE_COMMENTARY_LOG
     const log: Log = line => {
       if (path) void appendFile(path, `[${new Date().toISOString()}] ${line}\n`).catch(() => {})
@@ -284,7 +288,7 @@ export default {
         hints.push(state.pending + " 有阶段性结果时简述变化。")
         state.pending = undefined
       }
-      if (required) hints.push(REMINDER)
+      if (required) hints.push(guard ? REMINDER : NUDGE)
       else if (p.rounds && seconds >= Math.max(target, min)) hints.push("工作已经持续一段时间，有新信息时请主动更新。")
       else if (!p.first && seconds < min && !events.failures) hints.push("本阶段刚开始或刚汇报过，除非有关键变化，暂时保持安静。")
       log(`session=${sessionID} agent=${agent} rounds=${p.rounds} seconds≈${seconds} due=${required} failures=${events.failures}`)
