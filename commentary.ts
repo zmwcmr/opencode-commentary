@@ -182,7 +182,7 @@ export default {
     if (o.enabled === false || env.OPENCODE_COMMENTARY_DISABLE === "1") return
     const guard = env.OPENCODE_COMMENTARY_GUARD_DISABLE !== "1" &&
       env.OPENCODE_PROGRESS_GUARD_DISABLE !== "1" &&
-      o.guard !== false && env.OPENCODE_COMMENTARY_GUARD !== "0"
+      (o.guard === true || env.OPENCODE_COMMENTARY_GUARD === "1")
     const agents = new Set(o.agents ?? ["build", "plan"])
     const maxRounds = numberOption(o.maxRounds ?? o.maxSteps ??
       env.OPENCODE_COMMENTARY_MAX_ROUNDS ?? env.OPENCODE_COMMENTARY_MAX_STEPS, 8)
