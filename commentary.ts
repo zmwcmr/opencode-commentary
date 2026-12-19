@@ -182,7 +182,7 @@ export default {
     if (o.enabled === false || env.OPENCODE_COMMENTARY_DISABLE === "1") return
     const guard = env.OPENCODE_COMMENTARY_GUARD_DISABLE !== "1" &&
       env.OPENCODE_PROGRESS_GUARD_DISABLE !== "1" &&
-      (o.guard === true || env.OPENCODE_COMMENTARY_GUARD === "1")
+      o.guard !== false && env.OPENCODE_COMMENTARY_GUARD !== "0"
     const agents = new Set(o.agents ?? ["build", "plan"])
     const maxRounds = numberOption(o.maxRounds ?? o.maxSteps ??
       env.OPENCODE_COMMENTARY_MAX_ROUNDS ?? env.OPENCODE_COMMENTARY_MAX_STEPS, 8)
@@ -266,9 +266,10 @@ export default {
       const since = !p.rounds || !last ? now : same ? last.since : (last.firstToolAt ?? last.requested)
       const seconds = Math.floor((now - since) / 1000)
       const required = due(p.rounds, seconds) || !!last?.violations
+      const firstUpdate = p.first && o.initialUpdate !== false
       const events = last?.events ?? emptyEvents()
       const state = bounded<State>(states, key, {
-        user: p.user, anchor: p.anchor?.id, since, requested: now, due: required,
+        user: p.user, anchor: p.anchor?.id, since, requested: now, due: required || firstUpdate,
         violations: last?.violations ?? 0, events: emptyEvents(), stage: events.stage ?? last?.stage,
         pending: same ? last?.pending : undefined,
       })
@@ -280,8 +281,8 @@ export default {
       }
       const hints: string[] = []
       if (p.steer) hints.push("用户在工作中补充了消息。先简短回应并调整当前工作，保留仍适用的原目标。")
-      else if (p.first && o.initialUpdate !== false)
-        hints.push("如需实质性工作，先用一句话说明要解决的问题和第一步。简单问答、单次查询和指定只输出结果时略过开场。")
+      else if (firstUpdate)
+        hints.push("需要调用工具时，第一条可见正文必须先说明要解决的问题和第一步；只写在思考里无效。简单问答、单次查询和指定只输出结果时略过开场。")
       if (o.failureUpdates !== false && events.failures)
         hints.push(`上轮有 ${events.failures} 项工具异常或非零退出。先判断是否符合预期，若影响结论或造成阻塞，立即说明影响和调整。`)
       if ((seconds >= min || required) && state.pending) {
@@ -327,7 +328,7 @@ export default {
       log(`blocked session=${sessionID} message=${messageID} attempt=${n}`)
       const reason = missing ? "无法读取当前回复。" : "没有在调用工具前提供新的有效进展。"
       const retry = n >= maxViolations ? PAUSE : n === 1
-        ? "请在下条回复开头写明实际结果或阻塞后重试。能收尾就直接回答。"
+        ? "请在下条回复开头先用可见正文写明当前结论、阻塞或下一步后重试。能收尾就直接回答。"
         : "请按“已确认的事实 + 依据 + 下一步”组织正文，例如“测试复现了问题，我会检查失败路径”。请使用真实信息，勿照抄示例。"
       return `PROGRESS_REQUIRED (${n}/${maxViolations}): ${reason}本次工具未执行。${retry}`
     }
